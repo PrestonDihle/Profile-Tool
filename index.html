@@ -43,11 +43,7 @@ input,select,textarea{font-family:Arial,sans-serif}
 }
 #hdr-title{font-size:15px;font-weight:700;color:var(--gold-lt);letter-spacing:.5px}
 #hdr-sub{font-size:11px;color:var(--muted);margin-top:2px}
-#hdr-badge{
-  font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;
-  background:var(--surface3);border:1px solid var(--border);color:var(--gold-lt);
-  text-align:right;white-space:nowrap;
-}
+/* #hdr-badge styles moved to bottom of CSS block */
 
 /* ── MAIN CONTENT ────────────────────────────────────────── */
 #main{
@@ -309,6 +305,32 @@ input,select,textarea{font-family:Arial,sans-serif}
   width:100%;padding:11px;border-radius:8px;font-size:13px;font-weight:700;
   background:rgba(127,29,29,.3);border:1px solid var(--red);color:var(--red);
 }
+
+/* ── RANK GRID (multi-grade dashboard) ──────────────── */
+.rank-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.rank-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px}
+.rank-bar-bg{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-bottom:0}
+.rank-bar-fill{height:100%;border-radius:3px;transition:width .4s}
+
+/* ── PROFILE SWITCHER MODAL ─────────────────────────── */
+#profile-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;
+  display:none;align-items:flex-end;justify-content:center;
+}
+#profile-overlay.open{display:flex}
+#profile-box{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px 16px 0 0;width:100%;max-width:500px;
+  padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  max-height:85vh;overflow-y:auto;
+}
+#hdr-badge{
+  font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;
+  background:var(--surface3);border:1px solid var(--border);color:var(--gold-lt);
+  text-align:right;white-space:nowrap;cursor:pointer;
+  font-family:Arial,sans-serif;line-height:1.4;
+}
+#hdr-badge:active{opacity:.75}
 </style>
 </head>
 <body>
@@ -319,7 +341,7 @@ input,select,textarea{font-family:Arial,sans-serif}
     <div id="hdr-title">ARMY PROFILE TOOL</div>
     <div id="hdr-sub">Rating Profile Manager</div>
   </div>
-  <div id="hdr-badge">LOADING…</div>
+  <button id="hdr-badge" onclick="openProfileSwitcher()">LOADING…</button>
 </header>
 
 <!-- MAIN -->
@@ -394,6 +416,19 @@ input,select,textarea{font-family:Arial,sans-serif}
   </div>
 </div>
 
+<!-- PROFILE SWITCHER MODAL -->
+<div id="profile-overlay" onclick="handleProfileOverlayClick(event)">
+  <div id="profile-box">
+    <div class="modal-title">
+      <span>PROFILES</span>
+      <button class="modal-close" onclick="closeProfileSwitcher()">×</button>
+    </div>
+    <div id="profile-list"></div>
+    <button class="save-btn" style="margin-top:10px" onclick="createNewProfile()">＋ NEW PROFILE</button>
+    <div style="height:8px"></div>
+  </div>
+</div>
+
 <script>
 /* ═══════════════════════════════════════════════════════
    CONSTANTS
@@ -436,21 +471,59 @@ let state = {
 };
 
 /* ═══════════════════════════════════════════════════════
-   PERSISTENCE
+   MULTI-PROFILE PERSISTENCE
 ═══════════════════════════════════════════════════════ */
+const PROFILES_IDX  = 'apt_profiles';
+const ACTIVE_ID_KEY = 'apt_active';
+const profileDataKey = id => 'apt_p_' + id;
+
+let profiles       = [];   // [{id, label}]
+let activeProfileId = '';
+
 function save(){
-  try { localStorage.setItem('armyProfile', JSON.stringify(state)); } catch(e){}
-}
-function load(){
   try {
-    const raw = localStorage.getItem('armyProfile');
+    localStorage.setItem(
+      profileDataKey(activeProfileId),
+      JSON.stringify({cfg: state.cfg, soldiers: state.soldiers, activeTab: state.activeTab})
+    );
+    localStorage.setItem(PROFILES_IDX,  JSON.stringify(profiles));
+    localStorage.setItem(ACTIVE_ID_KEY, activeProfileId);
+  } catch(e){}
+}
+
+function _loadActiveData(){
+  try {
+    const raw = localStorage.getItem(profileDataKey(activeProfileId));
     if(raw){
       const d = JSON.parse(raw);
-      // Merge so new keys from defaultCfg() are always present
-      state.cfg = Object.assign(defaultCfg(), d.cfg || {});
+      state.cfg      = Object.assign(defaultCfg(), d.cfg || {});
       state.soldiers = d.soldiers || [];
       state.activeTab = d.activeTab || 'dashboard';
+    } else {
+      state.cfg = defaultCfg(); state.soldiers = []; state.activeTab = 'dashboard';
     }
+  } catch(e){}
+}
+
+function load(){
+  try {
+    const idx = localStorage.getItem(PROFILES_IDX);
+    if(!idx){
+      // ── Migrate legacy single-profile data ──
+      const old = localStorage.getItem('armyProfile');
+      const id  = uid();
+      let label = 'Profile 1';
+      if(old){ try { const d=JSON.parse(old); if(d.cfg&&d.cfg.raterName) label=d.cfg.raterName; } catch(e){} }
+      profiles        = [{id, label}];
+      activeProfileId = id;
+      if(old) localStorage.setItem(profileDataKey(id), old);
+    } else {
+      profiles        = JSON.parse(idx) || [];
+      activeProfileId = localStorage.getItem(ACTIVE_ID_KEY) || '';
+    }
+    if(!profiles.length){ const id=uid(); profiles=[{id,label:'Profile 1'}]; activeProfileId=id; }
+    if(!profiles.find(p=>p.id===activeProfileId)) activeProfileId = profiles[0].id;
+    _loadActiveData();
   } catch(e){}
 }
 
@@ -636,12 +709,65 @@ function pctColor(pct, limit){
 function renderHeader(){
   const {cfg} = state;
   const roleLabel = cfg.role==='SR' ? 'SR' : 'RATER';
+  const activeP   = profiles.find(p=>p.id===activeProfileId);
   document.getElementById('hdr-title').textContent =
     cfg.unit ? cfg.unit.toUpperCase() + ' — PROFILE TOOL' : 'ARMY PROFILE TOOL';
   document.getElementById('hdr-sub').textContent =
     cfg.raterName ? cfg.raterName : 'Rating Profile Manager';
   document.getElementById('hdr-badge').innerHTML =
-    `${roleLabel}<br>${cfg.evalType} · ${cfg.grade}`;
+    `${activeP && profiles.length>1 ? esc(activeP.label)+'<br>' : ''}${roleLabel} · ${cfg.evalType} · ${cfg.grade}`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — RANK GRID (multi-grade overview)
+═══════════════════════════════════════════════════════ */
+function renderRankGrid(grades){
+  const colorHex = c => ({green:'#22c55e',amber:'#f59e0b',red:'#ef4444',dkred:'#ef4444',muted:'#7b90b8'}[c]||'#7b90b8');
+  let cards = '';
+  grades.slice(0,8).forEach(g=>{
+    const p   = calcProfile(g, true, false);
+    const lim = p.lim.mqLimit;
+    const col = lim!==null ? pctColor(p.mqPct, lim) : 'muted';
+    const hex = colorHex(col);
+    const statusLabel = lim===null ? 'UNCONSTRAINED' :
+      p.mqPct >= lim      ? 'OVER LIMIT' :
+      p.mqPct >= lim*0.9  ? 'DANGER'     :
+      p.mqPct >= lim*0.75 ? 'CAUTION'    : 'GOOD';
+    const barPct    = lim!==null ? Math.min(p.mqPct/lim*100, 100).toFixed(1) : 0;
+    const remaining = lim!==null ? (p.mqRemaining===999?'∞':p.mqRemaining) : '∞';
+    // Projected (include pending)
+    const proj   = calcProfile(g, true, true);
+    const projCol = lim!==null ? pctColor(proj.mqPct, lim) : 'muted';
+    const projHex = colorHex(projCol);
+    const projBadge = proj.total > p.total
+      ? `<span style="font-size:9px;color:${projHex};margin-left:4px">→ ${pct(proj.mqPct)} proj</span>`
+      : '';
+    cards += `<div class="rank-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <div style="font-size:18px;font-weight:700;color:var(--gold-lt)">${g}</div>
+        <div style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;color:${hex};background:${hex}22">${statusLabel}</div>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:4px;margin-bottom:3px">
+        <div style="font-size:22px;font-weight:700;color:${hex};line-height:1">${lim!==null?pct(p.mqPct):'N/A'}</div>
+        ${projBadge}
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:6px">MQ%${lim!==null?' · LIM '+pct(lim):''}</div>
+      <div class="rank-bar-bg"><div class="rank-bar-fill" style="width:${barPct}%;background:${hex}"></div></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:8px;text-align:center">
+        <div><div style="font-size:13px;font-weight:700;color:var(--green)">${p.mq}</div><div style="font-size:9px;color:var(--muted)">MQ</div></div>
+        <div><div style="font-size:13px;font-weight:700;color:var(--amber)">${p.hq}</div><div style="font-size:9px;color:var(--muted)">HQ</div></div>
+        <div><div style="font-size:13px;font-weight:700;color:#60a5fa">${p.q}</div><div style="font-size:9px;color:var(--muted)">Q</div></div>
+        <div><div style="font-size:13px;font-weight:700;color:var(--red)">${p.nq}</div><div style="font-size:9px;color:var(--muted)">NQ</div></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;text-align:center">${p.total} total · <span style="color:${hex}">${remaining} MQ left</span></div>
+    </div>`;
+  });
+  const extra = grades.length > 8 ? `<div style="font-size:11px;color:var(--muted);text-align:center;padding:6px 0">+${grades.length-8} more grades not shown</div>` : '';
+  return `<div class="card">
+    <div class="card-title">PROFILE OVERVIEW — ${Math.min(grades.length,8)} GRADE${grades.length!==1?'S':''}</div>
+    <div class="rank-grid">${cards}</div>
+    ${extra}
+  </div>`;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -669,6 +795,11 @@ function renderDashboard(){
     notices.push(`<div class="silver-bullet"><span class="sb-icon">🥈</span><div><div class="sb-text">SILVER BULLET AVAILABLE</div><div class="sb-sub">You may award Most Qualified on any 1 of your first 8 NCOER reports regardless of profile math.</div></div></div>`);
   }
   html += notices.join('');
+
+  // ── Multi-Rank Grid (when 2+ grades have soldiers)
+  if(grades.length >= 2){
+    html += renderRankGrid(grades);
+  }
 
   // ── Profile Gauge
   const pctVal = limit !== null ? Math.min(cur.mqPct, 1) : 0;
@@ -771,30 +902,6 @@ function renderDashboard(){
       </div>
       ${limit!==null && proj.mqPct >= limit ?
         `<div class="notice danger" style="margin-top:8px;margin-bottom:0">⚠️ <span>Projected profile EXCEEDS limit — review planned ratings</span></div>` : ''}
-    </div>`;
-  }
-
-  // ── Per-Grade Breakdown (if multiple grades)
-  if(grades.length > 1){
-    let rows = '';
-    grades.forEach(g=>{
-      const p = calcProfile(g, true, false);
-      const lim = getProfileLimit(g).mqLimit;
-      const c = lim!==null ? pctColor(p.mqPct, lim) : 'muted';
-      rows += `<tr>
-        <td class="bold">${g}</td>
-        <td>${p.mq}</td>
-        <td>${p.total}</td>
-        <td><span class="pct-pill ${c==='green'?'bg-green':c==='amber'?'bg-amber':c==='red'?'bg-red':'bg-dkred'}">${lim!==null?pct(p.mqPct):'N/A'}</span></td>
-        <td>${lim!==null?(p.mqRemaining===999?'∞':p.mqRemaining):'∞'}</td>
-      </tr>`;
-    });
-    html += `<div class="card">
-      <div class="card-title">PER-GRADE BREAKDOWN</div>
-      <table class="profile-table">
-        <tr><th>GRADE</th><th>MQ</th><th>TOTAL</th><th>%</th><th>REMAIN</th></tr>
-        ${rows}
-      </table>
     </div>`;
   }
 
@@ -1397,6 +1504,101 @@ function showToast(msg){
 }
 
 /* ═══════════════════════════════════════════════════════
+   PROFILE SWITCHER
+═══════════════════════════════════════════════════════ */
+function openProfileSwitcher(){
+  renderProfileSwitcher();
+  document.getElementById('profile-overlay').classList.add('open');
+}
+function closeProfileSwitcher(){
+  document.getElementById('profile-overlay').classList.remove('open');
+}
+function handleProfileOverlayClick(e){
+  if(e.target.id==='profile-overlay') closeProfileSwitcher();
+}
+
+function renderProfileSwitcher(){
+  let html = '';
+  profiles.forEach(p=>{
+    const isActive = p.id === activeProfileId;
+    let summary = '';
+    try {
+      const raw = localStorage.getItem(profileDataKey(p.id));
+      if(raw){
+        const d = JSON.parse(raw), c = d.cfg||{}, ss = d.soldiers||[];
+        summary = `${c.role==='SR'?'SR':'RATER'} · ${c.evalType||'OER'} · ${c.grade||'—'} · ${ss.length} soldier${ss.length!==1?'s':''}`;
+      }
+    } catch(e){}
+    html += `<div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;margin-bottom:8px;
+      background:${isActive?'var(--surface3)':'var(--surface2)'};border:1px solid ${isActive?'var(--gold)':'var(--border)'}">
+      <div style="flex:1;min-width:0;overflow:hidden">
+        <div style="font-weight:700;font-size:13px;color:${isActive?'var(--gold-lt)':'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          ${esc(p.label)}${isActive?' <span style="font-size:10px;color:var(--gold)">● ACTIVE</span>':''}
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${summary||'No data yet'}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        ${!isActive?`<button class="btn-sm primary" onclick="switchToProfile('${p.id}')">Use</button>`:''}
+        <button class="btn-sm" onclick="renameProfile('${p.id}')">Rename</button>
+        ${profiles.length>1?`<button class="btn-sm danger" onclick="deleteProfile('${p.id}')">Del</button>`:''}
+      </div>
+    </div>`;
+  });
+  document.getElementById('profile-list').innerHTML = html ||
+    '<div style="color:var(--muted);text-align:center;padding:20px">No profiles found.</div>';
+}
+
+function switchToProfile(id){
+  save();
+  activeProfileId = id;
+  _loadActiveData();
+  closeProfileSwitcher();
+  renderAll();
+  showToast('Switched to ' + (profiles.find(p=>p.id===id)||{label:'profile'}).label);
+}
+
+function createNewProfile(){
+  const label = prompt('Profile name (e.g., "CPT Profile", "SFC-MSG SR"):');
+  if(!label || !label.trim()) return;
+  save();
+  const id = uid();
+  profiles.push({id, label: label.trim()});
+  activeProfileId = id;
+  state.cfg = defaultCfg(); state.soldiers = []; state.activeTab = 'dashboard';
+  save();
+  closeProfileSwitcher();
+  renderAll();
+  switchTab('settings');
+  showToast('New profile created — configure in SETTINGS');
+}
+
+function renameProfile(id){
+  const p = profiles.find(x=>x.id===id);
+  if(!p) return;
+  const label = prompt('New profile name:', p.label);
+  if(!label || !label.trim()) return;
+  p.label = label.trim();
+  localStorage.setItem(PROFILES_IDX, JSON.stringify(profiles));
+  renderProfileSwitcher();
+  if(id === activeProfileId) renderHeader();
+}
+
+function deleteProfile(id){
+  if(profiles.length <= 1){ alert('Cannot delete the last profile.'); return; }
+  if(!confirm('Delete this profile and ALL its soldier data? This cannot be undone.')) return;
+  profiles = profiles.filter(p=>p.id!==id);
+  try { localStorage.removeItem(profileDataKey(id)); } catch(e){}
+  if(activeProfileId === id){
+    activeProfileId = profiles[0].id;
+    _loadActiveData();
+    renderAll();
+  }
+  localStorage.setItem(PROFILES_IDX,  JSON.stringify(profiles));
+  localStorage.setItem(ACTIVE_ID_KEY, activeProfileId);
+  renderProfileSwitcher();
+}
+
+/* ═══════════════════════════════════════════════════════
    ESCAPE HTML
 ═══════════════════════════════════════════════════════ */
 function esc(s){
@@ -1409,11 +1611,17 @@ function esc(s){
 ═══════════════════════════════════════════════════════ */
 load();
 renderAll();
-// If first time user, go to settings
+// First-run hint
 if(!state.cfg.raterName && !state.soldiers.length){
   setTimeout(()=>{
     showToast('Welcome! Configure your profile in SETTINGS ⚙️');
   }, 600);
+}
+// Hint about profile switcher when multiple profiles exist
+if(profiles.length > 1){
+  setTimeout(()=>{
+    showToast(`${profiles.length} profiles — tap badge to switch`);
+  }, 800);
 }
 </script>
 </body>
