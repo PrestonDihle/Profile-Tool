@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Army Profile Tool</title>
+<style>
+:root {
+  --navy:      #0D1E3D;
+  --navy2:     #162844;
+  --navy3:     #1e3254;
+  --surface:   #14213d;
+  --surface2:  #1c2e50;
+  --surface3:  #243660;
+  --border:    #2e4070;
+  --gold:      #C9940A;
+  --gold-lt:   #F0B429;
+  --text:      #e8edf5;
+  --muted:     #7b90b8;
+  --green:     #22c55e;
+  --amber:     #f59e0b;
+  --red:       #ef4444;
+  --darkred:   #7f1d1d;
+  --green-bg:  rgba(34,197,94,0.15);
+  --amber-bg:  rgba(245,158,11,0.15);
+  --red-bg:    rgba(239,68,68,0.15);
+  --dkred-bg:  rgba(127,29,29,0.25);
+  --tab-h:     62px;
+  --hdr-h:     56px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:Arial,sans-serif;background:var(--navy);color:var(--text)}
+button{cursor:pointer;border:none;font-family:Arial,sans-serif}
+input,select,textarea{font-family:Arial,sans-serif}
+
+/* ── HEADER ─────────────────────────────────────────────── */
+#hdr{
+  position:fixed;top:0;left:0;right:0;height:var(--hdr-h);
+  background:linear-gradient(135deg,#0a1628,#1a2f52);
+  border-bottom:2px solid var(--gold);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;z-index:100;
+}
+#hdr-title{font-size:15px;font-weight:700;color:var(--gold-lt);letter-spacing:.5px}
+#hdr-sub{font-size:11px;color:var(--muted);margin-top:2px}
+#hdr-badge{
+  font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;
+  background:var(--surface3);border:1px solid var(--border);color:var(--gold-lt);
+  text-align:right;white-space:nowrap;
+}
+
+/* ── MAIN CONTENT ────────────────────────────────────────── */
+#main{
+  position:fixed;top:var(--hdr-h);bottom:var(--tab-h);left:0;right:0;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+}
+.tab-pane{display:none;padding:12px;min-height:100%}
+.tab-pane.active{display:block}
+
+/* ── BOTTOM NAV ─────────────────────────────────────────── */
+#nav{
+  position:fixed;bottom:0;left:0;right:0;height:var(--tab-h);
+  background:linear-gradient(135deg,#0a1628,#1a2f52);
+  border-top:2px solid var(--gold);
+  display:grid;grid-template-columns:repeat(4,1fr);z-index:100;
+}
+.nav-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;background:none;color:var(--muted);transition:color .2s;padding:6px 0;
+}
+.nav-btn.active{color:var(--gold-lt)}
+.nav-btn svg{width:22px;height:22px}
+.nav-btn span{font-size:10px;font-weight:600;letter-spacing:.3px}
+
+/* ── CARDS ─────────────────────────────────────────────── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:14px;margin-bottom:12px;
+}
+.card-title{
+  font-size:12px;font-weight:700;color:var(--gold);letter-spacing:.8px;
+  text-transform:uppercase;margin-bottom:10px;
+}
+.section-header{
+  font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.8px;
+  text-transform:uppercase;margin:16px 0 8px;
+}
+
+/* ── PROFILE GAUGE ──────────────────────────────────────── */
+.gauge-wrap{text-align:center;padding:8px 0}
+.gauge-ring{display:inline-block;position:relative;width:130px;height:130px}
+.gauge-ring svg{width:100%;height:100%}
+.gauge-center{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.gauge-pct{font-size:26px;font-weight:700}
+.gauge-label{font-size:10px;color:var(--muted);margin-top:2px}
+.gauge-status{font-size:11px;font-weight:700;margin-top:4px;padding:3px 10px;border-radius:12px}
+
+/* ── STATS ROW ─────────────────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.stat-box{
+  background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+  padding:8px 4px;text-align:center;
+}
+.stat-val{font-size:20px;font-weight:700}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px}
+.mq-color{color:var(--green)}
+.hq-color{color:var(--amber)}
+.q-color{color:#60a5fa}
+.nq-color{color:var(--red)}
+
+/* ── PROFILE TABLE (per grade) ─────────────────────────── */
+.profile-table{width:100%;border-collapse:collapse;font-size:12px}
+.profile-table th{
+  background:var(--surface2);color:var(--gold);font-size:10px;
+  padding:6px 4px;text-align:center;border-bottom:1px solid var(--border);
+}
+.profile-table td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--border)}
+.profile-table tr:last-child td{border-bottom:none}
+.pct-pill{
+  display:inline-block;padding:2px 7px;border-radius:10px;font-weight:700;font-size:11px;
+}
+
+/* ── UPCOMING REPORT ITEMS ─────────────────────────────── */
+.report-item{
+  display:flex;align-items:center;gap:10px;padding:10px 0;
+  border-bottom:1px solid var(--border);
+}
+.report-item:last-child{border-bottom:none}
+.days-badge{
+  min-width:44px;padding:4px 6px;border-radius:8px;text-align:center;
+  font-size:12px;font-weight:700;flex-shrink:0;
+}
+.report-name{font-size:13px;font-weight:600;flex:1}
+.report-meta{font-size:11px;color:var(--muted)}
+.rating-chip{
+  font-size:10px;font-weight:700;padding:3px 7px;border-radius:10px;flex-shrink:0;
+}
+
+/* ── SOLDIERS LIST ─────────────────────────────────────── */
+.soldier-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:12px;margin-bottom:10px;
+}
+.soldier-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.soldier-name{font-size:14px;font-weight:700}
+.soldier-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.soldier-footer{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.chip{
+  font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface2);
+}
+.btn-group{display:flex;gap:6px;margin-left:auto}
+.btn-sm{
+  font-size:11px;font-weight:600;padding:5px 10px;border-radius:7px;
+  border:1px solid var(--border);background:var(--surface2);color:var(--text);
+}
+.btn-sm.danger{border-color:#7f1d1d;color:var(--red);background:rgba(127,29,29,.2)}
+.btn-sm.primary{border-color:var(--gold);color:var(--gold);background:rgba(201,148,10,.1)}
+.btn-sm.success{border-color:var(--green);color:var(--green);background:rgba(34,197,94,.1)}
+
+/* ── FAB ────────────────────────────────────────────────── */
+#fab{
+  position:fixed;bottom:calc(var(--tab-h) + 14px);right:14px;
+  width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,var(--gold),var(--gold-lt));
+  color:#0a1628;font-size:26px;font-weight:300;
+  box-shadow:0 4px 16px rgba(201,148,10,.5);
+  display:flex;align-items:center;justify-content:center;
+  z-index:99;transition:transform .15s;
+}
+#fab:active{transform:scale(.92)}
+
+/* ── TIMELINE ───────────────────────────────────────────── */
+.timeline-month{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:12px;margin-bottom:10px;
+}
+.month-header{
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;
+}
+.month-label{font-size:13px;font-weight:700;color:var(--gold-lt)}
+.month-pct{font-size:12px;font-weight:700}
+.timeline-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:7px 0;border-bottom:1px solid var(--border);
+}
+.timeline-row:last-child{border-bottom:none}
+.tl-name{font-size:12px;font-weight:600;flex:1}
+.tl-meta{font-size:11px;color:var(--muted)}
+
+/* ── SETTINGS ──────────────────────────────────────────── */
+.form-group{margin-bottom:14px}
+.form-label{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.5px;margin-bottom:5px;display:block}
+.form-input,.form-select,.form-textarea{
+  width:100%;padding:10px 12px;border-radius:8px;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text);font-size:13px;outline:none;
+}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--gold)}
+.form-select option{background:var(--surface2);color:var(--text)}
+.form-textarea{resize:vertical;min-height:60px}
+.past-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.past-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.past-box label{font-size:10px;font-weight:700;display:block;margin-bottom:4px}
+.past-box input{
+  width:100%;background:transparent;border:none;border-bottom:1px solid var(--border);
+  color:var(--text);font-size:18px;font-weight:700;padding:2px 0;outline:none;text-align:center;
+}
+.past-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+/* ── MODAL ─────────────────────────────────────────────── */
+#modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;
+  display:none;align-items:flex-end;justify-content:center;
+}
+#modal-overlay.open{display:flex}
+#modal-box{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px 16px 0 0;width:100%;max-width:500px;
+  padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  max-height:92vh;overflow-y:auto;
+}
+.modal-title{
+  font-size:15px;font-weight:700;color:var(--gold-lt);
+  margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+}
+.modal-close{font-size:22px;color:var(--muted);background:none;line-height:1}
+.modal-footer{
+  display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);
+}
+.btn-full{
+  flex:1;padding:12px;border-radius:8px;font-size:14px;font-weight:700;
+  text-align:center;
+}
+.btn-cancel{background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+.btn-save{background:linear-gradient(135deg,var(--gold),var(--gold-lt));border:none;color:#0a1628}
+.btn-delete{background:rgba(127,29,29,.4);border:1px solid var(--red);color:var(--red)}
+
+/* ── NOTICE / EMPTY ────────────────────────────────────── */
+.empty-notice{
+  text-align:center;padding:40px 20px;color:var(--muted);
+}
+.empty-notice svg{margin-bottom:12px;opacity:.4}
+.notice{
+  border-radius:8px;padding:10px 12px;margin-bottom:10px;
+  font-size:12px;display:flex;gap:8px;align-items:flex-start;
+}
+.notice.warn{background:var(--amber-bg);border:1px solid rgba(245,158,11,.4);color:var(--amber)}
+.notice.danger{background:var(--red-bg);border:1px solid rgba(239,68,68,.4);color:var(--red)}
+.notice.ok{background:var(--green-bg);border:1px solid rgba(34,197,94,.4);color:var(--green)}
+.notice.info{background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.3);color:#93c5fd}
+
+/* ── SILVER BULLET ─────────────────────────────────────── */
+.silver-bullet{
+  display:flex;align-items:center;gap:10px;
+  background:linear-gradient(135deg,rgba(192,192,192,.1),rgba(255,255,255,.05));
+  border:1px solid rgba(192,192,192,.3);border-radius:10px;padding:10px;margin-bottom:10px;
+}
+.sb-icon{font-size:22px}
+.sb-text{font-size:12px;font-weight:600;color:#c0c0c0}
+.sb-sub{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* ── SEGMENT CONTROL ──────────────────────────────────── */
+.seg{
+  display:flex;background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;overflow:hidden;margin-bottom:12px;
+}
+.seg-btn{
+  flex:1;padding:8px;font-size:12px;font-weight:600;
+  background:none;color:var(--muted);text-align:center;
+}
+.seg-btn.active{background:var(--surface3);color:var(--gold-lt)}
+
+/* ── COLORS ────────────────────────────────────────────── */
+.green{color:var(--green)}.amber{color:var(--amber)}.red{color:var(--red)}.dkred{color:#fca5a5}
+.bg-green{background:var(--green-bg);border-color:rgba(34,197,94,.3)}
+.bg-amber{background:var(--amber-bg);border-color:rgba(245,158,11,.3)}
+.bg-red{background:var(--red-bg);border-color:rgba(239,68,68,.3)}
+.bg-dkred{background:var(--dkred-bg);border-color:rgba(239,68,68,.5)}
+.bg-mq{background:rgba(34,197,94,.2);color:var(--green)}
+.bg-hq{background:rgba(245,158,11,.2);color:var(--amber)}
+.bg-q{background:rgba(96,165,250,.2);color:#93c5fd}
+.bg-nq{background:rgba(239,68,68,.2);color:var(--red)}
+.bg-excels{background:rgba(34,197,94,.2);color:var(--green)}
+.bg-proficient{background:rgba(245,158,11,.2);color:var(--amber)}
+
+/* ── MISC ──────────────────────────────────────────────── */
+.divider{border:none;border-top:1px solid var(--border);margin:10px 0}
+.text-center{text-align:center}
+.text-right{text-align:right}
+.bold{font-weight:700}
+.flex-row{display:flex;gap:8px;align-items:center}
+.flex-1{flex:1}
+.save-btn{
+  width:100%;padding:13px;border-radius:10px;font-size:15px;font-weight:700;
+  background:linear-gradient(135deg,var(--gold),var(--gold-lt));
+  border:none;color:#0a1628;margin-top:8px;
+}
+.danger-zone{
+  border:1px solid rgba(239,68,68,.4);border-radius:10px;padding:12px;
+  background:rgba(127,29,29,.15);margin-top:12px;
+}
+.danger-zone .card-title{color:var(--red)}
+.wipe-btn{
+  width:100%;padding:11px;border-radius:8px;font-size:13px;font-weight:700;
+  background:rgba(127,29,29,.3);border:1px solid var(--red);color:var(--red);
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="hdr">
+  <div>
+    <div id="hdr-title">ARMY PROFILE TOOL</div>
+    <div id="hdr-sub">Rating Profile Manager</div>
+  </div>
+  <div id="hdr-badge">LOADING…</div>
+</header>
+
+<!-- MAIN -->
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <div id="pane-dashboard" class="tab-pane active">
+    <div id="dash-content"></div>
+  </div>
+
+  <!-- SOLDIERS -->
+  <div id="pane-soldiers" class="tab-pane">
+    <div id="soldiers-content"></div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div id="pane-timeline" class="tab-pane">
+    <div id="timeline-content"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="pane-settings" class="tab-pane">
+    <div id="settings-content"></div>
+  </div>
+
+</main>
+
+<!-- FAB (Soldiers tab only) -->
+<button id="fab" onclick="openModal(null)">＋</button>
+
+<!-- BOTTOM NAV -->
+<nav id="nav">
+  <button class="nav-btn active" onclick="switchTab('dashboard')" id="nav-dashboard">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+    <span>DASHBOARD</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('soldiers')" id="nav-soldiers">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 014-4h6a4 4 0 014 4v2"/>
+      <path d="M16 3.13a4 4 0 010 7.75"/>
+      <path d="M22 21v-2a4 4 0 00-3-3.87"/>
+    </svg>
+    <span>SOLDIERS</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('timeline')" id="nav-timeline">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>
+    </svg>
+    <span>TIMELINE</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('settings')" id="nav-settings">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
+    </svg>
+    <span>SETTINGS</span>
+  </button>
+</nav>
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div id="modal-box">
+    <div class="modal-title">
+      <span id="modal-title-text">Add Soldier</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════════════════════ */
+const OER_GRADES  = ['WO1','CW2','CW3','CW4','2LT','1LT','CPT','MAJ','LTC','COL'];
+const NCOER_GRADES = ['SSG','SFC','MSG','1SG','SGM','CSM'];
+const REPORT_TYPES = ['ANN','EANN','COR','COD','CTR','SRO','RET'];
+const REPORT_LABELS = {
+  ANN:'Annual', EANN:'Extended Annual', COR:'Change of Rater',
+  COD:'Change of Duty', CTR:'Complete the Record',
+  SRO:'Senior Rater Option', RET:'Retirement'
+};
+const OER_RATINGS  = ['Excels','Proficient','Capable','Unsatisfactory'];
+const NCOER_RATINGS = ['MQ','HQ','Q','NQ'];
+const RATING_LABELS = {
+  MQ:'Most Qualified', HQ:'Highly Qualified', Q:'Qualified', NQ:'Not Qualified',
+  Excels:'Excels', Proficient:'Proficient', Capable:'Capable', Unsatisfactory:'Unsatisfactory'
+};
+
+/* ═══════════════════════════════════════════════════════
+   DEFAULT STATE
+═══════════════════════════════════════════════════════ */
+const defaultCfg = () => ({
+  raterName: '', unit: '',
+  role: 'SR',         // 'R' | 'SR'
+  evalType: 'OER',    // 'OER' | 'NCOER'
+  grade: 'CPT',
+  // Past profile counts (submitted before this tool was set up)
+  pastMQ:0, pastHQ:0, pastQ:0, pastNQ:0,
+  // For OER Rater past counts
+  pastExcels:0, pastProf:0, pastCap:0, pastUns:0,
+  silverBulletUsed: false
+});
+
+let state = {
+  cfg: defaultCfg(),
+  soldiers: [],
+  activeTab: 'dashboard',
+  editId: null
+};
+
+/* ═══════════════════════════════════════════════════════
+   PERSISTENCE
+═══════════════════════════════════════════════════════ */
+function save(){
+  try { localStorage.setItem('armyProfile', JSON.stringify(state)); } catch(e){}
+}
+function load(){
+  try {
+    const raw = localStorage.getItem('armyProfile');
+    if(raw){
+      const d = JSON.parse(raw);
+      // Merge so new keys from defaultCfg() are always present
+      state.cfg = Object.assign(defaultCfg(), d.cfg || {});
+      state.soldiers = d.soldiers || [];
+      state.activeTab = d.activeTab || 'dashboard';
+    }
+  } catch(e){}
+}
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════ */
+function uid(){
+  return Date.now().toString(36) + Math.random().toString(36).substr(2,5);
+}
+function fmtDate(str){
+  if(!str) return '—';
+  const d = new Date(str + 'T00:00:00');
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'});
+}
+function daysUntil(str){
+  if(!str) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due   = new Date(str + 'T00:00:00');
+  return Math.round((due - today)/(1000*60*60*24));
+}
+function daysColor(d){
+  if(d === null) return '';
+  if(d < 0)  return 'background:#1a1f2e;color:var(--muted)';
+  if(d <= 7) return 'background:var(--red-bg);color:var(--red);border-color:rgba(239,68,68,.4)';
+  if(d <= 30) return 'background:var(--amber-bg);color:var(--amber);border-color:rgba(245,158,11,.4)';
+  return 'background:var(--green-bg);color:var(--green);border-color:rgba(34,197,94,.4)';
+}
+function daysLabel(d){
+  if(d === null) return '—';
+  if(d < 0) return 'LATE';
+  if(d === 0) return 'TODAY';
+  return d + 'd';
+}
+
+function ratingClass(r){
+  if(!r) return '';
+  const u = r.toUpperCase();
+  if(u==='MQ'||u==='EXCELS') return 'bg-mq';
+  if(u==='HQ'||u==='PROFICIENT') return 'bg-hq';
+  if(u==='Q'||u==='CAPABLE') return 'bg-q';
+  if(u==='NQ'||u==='UNSATISFACTORY') return 'bg-nq';
+  return '';
+}
+function ratingShort(r){
+  if(!r) return '—';
+  if(r==='Excels') return 'EXC';
+  if(r==='Proficient') return 'PRO';
+  if(r==='Capable') return 'CAP';
+  if(r==='Unsatisfactory') return 'UNS';
+  return r;
+}
+
+function getGrades(){
+  return state.cfg.evalType === 'NCOER' ? NCOER_GRADES : OER_GRADES;
+}
+function getRatings(){
+  const {evalType,role} = state.cfg;
+  if(evalType==='NCOER') return NCOER_RATINGS;
+  if(role==='R') return OER_RATINGS;
+  return ['MQ','HQ','Q','NQ'];
+}
+function getTopBox(){
+  const {evalType,role} = state.cfg;
+  if(evalType==='NCOER') return 'MQ';
+  if(role==='R') return 'Excels';
+  return 'MQ';
+}
+function getTopBoxLabel(){
+  const {evalType,role} = state.cfg;
+  if(evalType==='NCOER') return 'Most Qualified';
+  if(role==='R') return 'Excels';
+  return 'Most Qualified';
+}
+
+/* ═══════════════════════════════════════════════════════
+   PROFILE MATH
+═══════════════════════════════════════════════════════ */
+function getProfileLimit(grade){
+  const {evalType,role} = state.cfg;
+  if(evalType==='NCOER'){
+    if(role==='SR') return {mqLimit:0.24, mqHqLimit:null, isCOL:false};
+    return {mqLimit:null, mqHqLimit:null, isCOL:false}; // Rater unconstrained
+  }
+  // OER
+  if(role==='R') return {mqLimit:0.50, mqHqLimit:null, isCOL:false};
+  if(grade==='COL') return {mqLimit:0.24, mqHqLimit:0.50, isCOL:true};
+  return {mqLimit:0.50, mqHqLimit:null, isCOL:false};
+}
+
+function calcProfile(grade, includeSubmitted, includePending){
+  const {cfg, soldiers} = state;
+  const {evalType, role} = cfg;
+  const topBox = getTopBox();
+
+  // Starting (past) counts
+  let mq=0, hq=0, q=0, nq=0;
+  if(evalType==='OER' && role==='R'){
+    mq = cfg.pastExcels||0; hq = cfg.pastProf||0;
+    q  = cfg.pastCap||0;   nq = cfg.pastUns||0;
+  } else {
+    mq = cfg.pastMQ||0; hq = cfg.pastHQ||0;
+    q  = cfg.pastQ||0;  nq = cfg.pastNQ||0;
+  }
+
+  // Filter soldiers by grade
+  const pool = grade ? soldiers.filter(s=>s.grade===grade) : soldiers;
+
+  if(includeSubmitted){
+    const sub = pool.filter(s=>s.submitted && s.actualRating);
+    sub.forEach(s=>{
+      const r = s.actualRating;
+      if(r===topBox||r==='Excels'||r==='MQ') mq++;
+      else if(r==='HQ'||r==='Proficient') hq++;
+      else if(r==='Q'||r==='Capable') q++;
+      else if(r==='NQ'||r==='Unsatisfactory') nq++;
+    });
+  }
+  if(includePending){
+    const pend = pool.filter(s=>!s.submitted && s.plannedRating);
+    pend.forEach(s=>{
+      const r = s.plannedRating;
+      if(r===topBox||r==='Excels'||r==='MQ') mq++;
+      else if(r==='HQ'||r==='Proficient') hq++;
+      else if(r==='Q'||r==='Capable') q++;
+      else if(r==='NQ'||r==='Unsatisfactory') nq++;
+    });
+  }
+
+  const total = mq+hq+q+nq;
+  const mqPct  = total>0 ? mq/total : 0;
+  const mqHqPct = total>0 ? (mq+hq)/total : 0;
+
+  const lim = getProfileLimit(grade);
+
+  // MQ remaining before busting
+  let mqRemaining = null;
+  if(lim.mqLimit !== null){
+    const limit = lim.mqLimit;
+    // max n MQ such that (mq+n)/(total+n) < limit
+    if(limit >= 1) mqRemaining = 999;
+    else {
+      const n = Math.floor((limit * total - mq) / (1 - limit));
+      mqRemaining = Math.max(0, n);
+    }
+  }
+
+  // Silver bullet logic (NCOER SR only)
+  const silverBulletAvailable = (evalType==='NCOER' && role==='SR' &&
+    total < 8 && !cfg.silverBulletUsed);
+
+  return {mq, hq, q, nq, total, mqPct, mqHqPct, lim, mqRemaining, silverBulletAvailable};
+}
+
+// Get all grades that have soldiers
+function getActiveGrades(){
+  const grades = [...new Set(state.soldiers.map(s=>s.grade).filter(Boolean))];
+  return grades.sort((a,b)=>{
+    const list = getGrades();
+    return list.indexOf(a) - list.indexOf(b);
+  });
+}
+
+// Single "combined" profile (ignoring grade separation) for simple view
+function getCombinedProfile(){
+  return calcProfile(null, true, false);
+}
+function getProjectedProfile(){
+  return calcProfile(null, true, true);
+}
+
+function pctColor(pct, limit){
+  if(limit===null) return 'muted';
+  const ratio = pct / limit;
+  if(ratio >= 1)    return 'dkred';
+  if(ratio >= 0.9)  return 'red';
+  if(ratio >= 0.75) return 'amber';
+  return 'green';
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — HEADER BADGE
+═══════════════════════════════════════════════════════ */
+function renderHeader(){
+  const {cfg} = state;
+  const roleLabel = cfg.role==='SR' ? 'SR' : 'RATER';
+  document.getElementById('hdr-title').textContent =
+    cfg.unit ? cfg.unit.toUpperCase() + ' — PROFILE TOOL' : 'ARMY PROFILE TOOL';
+  document.getElementById('hdr-sub').textContent =
+    cfg.raterName ? cfg.raterName : 'Rating Profile Manager';
+  document.getElementById('hdr-badge').innerHTML =
+    `${roleLabel}<br>${cfg.evalType} · ${cfg.grade}`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — DASHBOARD
+═══════════════════════════════════════════════════════ */
+function renderDashboard(){
+  const {cfg, soldiers} = state;
+  const cur = getCombinedProfile();
+  const proj = getProjectedProfile();
+  const grades = getActiveGrades();
+  const topLabel = getTopBoxLabel();
+  const limit = cur.lim.mqLimit;
+  let html = '';
+
+  // ── Notices
+  const notices = [];
+  if(limit !== null && cur.mqPct >= limit){
+    notices.push(`<div class="notice danger">⛔ <div><strong>PROFILE EXCEEDED!</strong> Your current ${topLabel} rate of ${pct(cur.mqPct)} exceeds the ${pct(limit)} limit. Submitting any ${topLabel} report will result in a MISFIRE.</div></div>`);
+  } else if(limit !== null && cur.mqRemaining === 0){
+    notices.push(`<div class="notice danger">⛔ <div><strong>PROFILE FULL.</strong> You cannot submit another ${topLabel} without a MISFIRE. Submit non-top-box reports to rebuild your profile.</div></div>`);
+  } else if(limit !== null && cur.total < 3){
+    notices.push(`<div class="notice info">ℹ️ <div><strong>IMMATURE PROFILE</strong> — You have fewer than 3 completed reports. Boards consider the narrative more heavily for small populations.</div></div>`);
+  }
+  if(cur.silverBulletAvailable){
+    notices.push(`<div class="silver-bullet"><span class="sb-icon">🥈</span><div><div class="sb-text">SILVER BULLET AVAILABLE</div><div class="sb-sub">You may award Most Qualified on any 1 of your first 8 NCOER reports regardless of profile math.</div></div></div>`);
+  }
+  html += notices.join('');
+
+  // ── Profile Gauge
+  const pctVal = limit !== null ? Math.min(cur.mqPct, 1) : 0;
+  const pctDisplay = limit !== null ? pct(cur.mqPct) : 'N/A';
+  const statusColor = limit !== null ? pctColor(cur.mqPct, limit) : 'muted';
+  const statusLabel = limit===null ? 'UNCONSTRAINED' :
+    cur.mqPct >= limit ? 'OVER LIMIT' :
+    cur.mqPct >= limit*0.9 ? 'DANGER ZONE' :
+    cur.mqPct >= limit*0.75 ? 'CAUTION' : 'GOOD STANDING';
+  const gaugeStroke = {green:'#22c55e',amber:'#f59e0b',red:'#ef4444',dkred:'#ef4444',muted:'#7b90b8'}[statusColor];
+  const r=52, circ=Math.PI*2*r;
+  const filled = pctVal * circ;
+
+  html += `<div class="card">
+    <div class="card-title">${cfg.evalType} ${cfg.role==='SR'?'SENIOR RATER':'RATER'} PROFILE — ${cfg.grade}</div>
+    <div class="gauge-wrap">
+      <div class="gauge-ring">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="12"/>
+          <circle cx="60" cy="60" r="${r}" fill="none" stroke="${gaugeStroke}" stroke-width="12"
+            stroke-dasharray="${filled} ${circ}" stroke-dashoffset="${circ*0.25}"
+            stroke-linecap="round" style="transition:stroke-dasharray .5s"/>
+          ${limit!==null?`<text x="60" y="106" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="Arial">LIMIT: ${pct(limit)}</text>`:''}
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-pct ${statusColor}">${pctDisplay}</div>
+          <div class="gauge-label">${topLabel.toUpperCase()}</div>
+          <div class="gauge-status" style="color:${gaugeStroke};background:${gaugeStroke}22">${statusLabel}</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  // ── Current Stats
+  html += `<div class="card">
+    <div class="card-title">CURRENT PROFILE (SUBMITTED)</div>
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-val mq-color">${cur.mq}</div>
+        <div class="stat-lbl">${cfg.evalType==='NCOER'||cfg.role==='SR' ? 'MQ' : 'EXCELS'}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val hq-color">${cur.hq}</div>
+        <div class="stat-lbl">${cfg.evalType==='NCOER'||cfg.role==='SR' ? 'HQ' : 'PROF'}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val q-color">${cur.q}</div>
+        <div class="stat-lbl">${cfg.evalType==='NCOER'||cfg.role==='SR' ? 'Q' : 'CAP'}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val nq-color">${cur.nq}</div>
+        <div class="stat-lbl">${cfg.evalType==='NCOER'||cfg.role==='SR' ? 'NQ' : 'UNS'}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+      <div class="stat-box">
+        <div class="stat-val" style="font-size:16px">${cur.total}</div>
+        <div class="stat-lbl">TOTAL REPORTS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val ${statusColor}" style="font-size:16px">${limit!==null ? (cur.mqRemaining===999?'∞':cur.mqRemaining) : '∞'}</div>
+        <div class="stat-lbl">${topLabel.toUpperCase()} REMAINING</div>
+      </div>
+    </div>
+  </div>`;
+
+  // ── COL Dual Threshold
+  if(cfg.grade==='COL' && cfg.role==='SR'){
+    const mqHqColor = pctColor(cur.mqHqPct, 0.50);
+    html += `<div class="card">
+      <div class="card-title">COL DUAL THRESHOLD</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="stat-box">
+          <div class="stat-val ${statusColor}">${pct(cur.mqPct)}</div>
+          <div class="stat-lbl">MQ (LIMIT: 24%)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val ${mqHqColor}">${pct(cur.mqHqPct)}</div>
+          <div class="stat-lbl">MQ+HQ (LIMIT: 50%)</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // ── Projected Profile
+  const pendingCount = soldiers.filter(s=>!s.submitted && s.plannedRating).length;
+  if(pendingCount > 0){
+    const projColor = limit!==null ? pctColor(proj.mqPct, limit) : 'muted';
+    html += `<div class="card">
+      <div class="card-title">PROJECTED PROFILE (+ ${pendingCount} PENDING)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="stat-box">
+          <div class="stat-val ${projColor}">${limit!==null ? pct(proj.mqPct) : 'N/A'}</div>
+          <div class="stat-lbl">PROJECTED ${topLabel.toUpperCase()}%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="font-size:16px">${proj.total}</div>
+          <div class="stat-lbl">PROJECTED TOTAL</div>
+        </div>
+      </div>
+      ${limit!==null && proj.mqPct >= limit ?
+        `<div class="notice danger" style="margin-top:8px;margin-bottom:0">⚠️ <span>Projected profile EXCEEDS limit — review planned ratings</span></div>` : ''}
+    </div>`;
+  }
+
+  // ── Per-Grade Breakdown (if multiple grades)
+  if(grades.length > 1){
+    let rows = '';
+    grades.forEach(g=>{
+      const p = calcProfile(g, true, false);
+      const lim = getProfileLimit(g).mqLimit;
+      const c = lim!==null ? pctColor(p.mqPct, lim) : 'muted';
+      rows += `<tr>
+        <td class="bold">${g}</td>
+        <td>${p.mq}</td>
+        <td>${p.total}</td>
+        <td><span class="pct-pill ${c==='green'?'bg-green':c==='amber'?'bg-amber':c==='red'?'bg-red':'bg-dkred'}">${lim!==null?pct(p.mqPct):'N/A'}</span></td>
+        <td>${lim!==null?(p.mqRemaining===999?'∞':p.mqRemaining):'∞'}</td>
+      </tr>`;
+    });
+    html += `<div class="card">
+      <div class="card-title">PER-GRADE BREAKDOWN</div>
+      <table class="profile-table">
+        <tr><th>GRADE</th><th>MQ</th><th>TOTAL</th><th>%</th><th>REMAIN</th></tr>
+        ${rows}
+      </table>
+    </div>`;
+  }
+
+  // ── Upcoming Reports
+  const upcoming = soldiers
+    .filter(s=>!s.submitted && s.thruDate)
+    .map(s=>({...s, days:daysUntil(s.thruDate)}))
+    .sort((a,b)=>a.days-b.days)
+    .slice(0,8);
+
+  if(upcoming.length){
+    html += `<div class="card">
+      <div class="card-title">UPCOMING REPORTS</div>`;
+    upcoming.forEach(s=>{
+      const d = s.days;
+      const dc = daysColor(d);
+      html += `<div class="report-item">
+        <div class="days-badge" style="${dc};border:1px solid transparent">${daysLabel(d)}</div>
+        <div style="flex:1">
+          <div class="report-name">${s.name||'—'}</div>
+          <div class="report-meta">${s.grade||''} · ${REPORT_LABELS[s.reportType]||s.reportType||''} · Due ${fmtDate(s.thruDate)}</div>
+        </div>
+        <div class="rating-chip ${ratingClass(s.plannedRating)}">${ratingShort(s.plannedRating)||'—'}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  // ── Late Reports
+  const late = soldiers.filter(s=>!s.submitted && s.thruDate && daysUntil(s.thruDate)<0);
+  if(late.length){
+    html += `<div class="notice danger">⏰ <div><strong>${late.length} LATE REPORT${late.length>1?'S':''}</strong> — ${late.map(s=>s.name).join(', ')}</div></div>`;
+  }
+
+  if(!soldiers.length){
+    html += `<div class="empty-notice">
+      <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-width="1.5" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+        <circle stroke-width="1.5" cx="9" cy="7" r="4"/>
+        <path stroke-width="1.5" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+      </svg>
+      <p>No soldiers yet.<br>Go to <strong>SOLDIERS</strong> tab to add rated personnel.</p>
+    </div>`;
+  }
+
+  document.getElementById('dash-content').innerHTML = html;
+}
+
+function pct(v){ return (v*100).toFixed(1)+'%'; }
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — SOLDIERS
+═══════════════════════════════════════════════════════ */
+function renderSoldiers(){
+  const {soldiers, cfg} = state;
+  let html = '';
+
+  if(!soldiers.length){
+    html = `<div class="empty-notice" style="margin-top:40px">
+      <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-width="1.5" d="M12 5v14M5 12h14"/>
+      </svg>
+      <p>No soldiers added yet.<br>Tap <strong>＋</strong> to add a rated soldier.</p>
+    </div>`;
+  } else {
+    // Sort by thru date
+    const sorted = [...soldiers].sort((a,b)=>{
+      if(!a.thruDate && !b.thruDate) return 0;
+      if(!a.thruDate) return 1;
+      if(!b.thruDate) return -1;
+      return new Date(a.thruDate) - new Date(b.thruDate);
+    });
+
+    sorted.forEach(s=>{
+      const days = daysUntil(s.thruDate);
+      const dc = daysColor(days);
+      const ratingDisplay = s.submitted ? s.actualRating : s.plannedRating;
+      const ratingLabel = s.submitted ? 'ACTUAL' : 'PLANNED';
+      html += `<div class="soldier-card">
+        <div class="soldier-header">
+          <div>
+            <div class="soldier-name">${s.name||'Unnamed'}</div>
+            <div class="soldier-sub">${[s.grade,s.position,s.unit].filter(Boolean).join(' · ')}</div>
+          </div>
+          ${s.submitted
+            ? `<span class="chip" style="background:rgba(34,197,94,.15);color:var(--green);border-color:rgba(34,197,94,.4)">✓ SUBMITTED</span>`
+            : `<div class="days-badge" style="${dc};border:1px solid transparent;font-size:13px;padding:5px 8px">${daysLabel(days)}</div>`
+          }
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px">
+          <div>
+            <div style="color:var(--muted);font-size:10px">THRU DATE</div>
+            <div style="font-weight:600">${fmtDate(s.thruDate)}</div>
+          </div>
+          <div>
+            <div style="color:var(--muted);font-size:10px">DUE HRC</div>
+            <div style="font-weight:600">${s.thruDate ? fmtDate(addDays(s.thruDate,90)) : '—'}</div>
+          </div>
+          <div>
+            <div style="color:var(--muted);font-size:10px">REPORT</div>
+            <div style="font-weight:600">${REPORT_LABELS[s.reportType]||s.reportType||'—'}</div>
+          </div>
+        </div>
+        <div class="soldier-footer">
+          <span class="chip">${s.yg||'YG —'}</span>
+          ${ratingDisplay
+            ? `<span class="rating-chip ${ratingClass(ratingDisplay)}" style="font-size:11px">${ratingLabel}: ${ratingDisplay}</span>`
+            : ''}
+          <div class="btn-group">
+            ${!s.submitted
+              ? `<button class="btn-sm success" onclick="quickSubmit('${s.id}')">Submit</button>`
+              : `<button class="btn-sm" onclick="unsubmit('${s.id}')">Unsubmit</button>`
+            }
+            <button class="btn-sm primary" onclick="openModal('${s.id}')">Edit</button>
+            <button class="btn-sm danger" onclick="deleteSoldier('${s.id}')">Del</button>
+          </div>
+        </div>
+        ${s.remarks ? `<div style="font-size:11px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">📝 ${s.remarks}</div>` : ''}
+      </div>`;
+    });
+  }
+
+  document.getElementById('soldiers-content').innerHTML = html;
+  document.getElementById('fab').style.display = state.activeTab==='soldiers' ? 'flex' : 'none';
+}
+
+function addDays(dateStr, n){
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.toISOString().substr(0,10);
+}
+
+function quickSubmit(id){
+  const s = state.soldiers.find(x=>x.id===id);
+  if(!s) return;
+  if(!s.plannedRating){
+    alert('Please set a planned rating before submitting.');
+    openModal(id);
+    return;
+  }
+  s.actualRating = s.plannedRating;
+  s.submitted = true;
+  save();
+  renderAll();
+}
+function unsubmit(id){
+  const s = state.soldiers.find(x=>x.id===id);
+  if(!s) return;
+  s.submitted = false;
+  s.actualRating = '';
+  save();
+  renderAll();
+}
+function deleteSoldier(id){
+  if(!confirm('Delete this soldier record?')) return;
+  state.soldiers = state.soldiers.filter(x=>x.id!==id);
+  save();
+  renderAll();
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — TIMELINE
+═══════════════════════════════════════════════════════ */
+function renderTimeline(){
+  const {soldiers, cfg} = state;
+  let html = '';
+
+  if(!soldiers.length){
+    html = `<div class="empty-notice" style="margin-top:40px">
+      <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <rect stroke-width="1.5" x="3" y="4" width="18" height="18" rx="2"/>
+        <path stroke-width="1.5" d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+      <p>No soldiers added yet.<br>Add soldiers to see the timeline.</p>
+    </div>`;
+    document.getElementById('timeline-content').innerHTML = html;
+    return;
+  }
+
+  // Build 6-month rolling window
+  const today = new Date(); today.setHours(0,0,0,0);
+  const months = [];
+  for(let i=-1; i<=5; i++){
+    const d = new Date(today);
+    d.setMonth(d.getMonth() + i);
+    d.setDate(1);
+    months.push(d);
+  }
+
+  // Pending soldiers with thru dates
+  const withDates = soldiers.filter(s=>s.thruDate).sort((a,b)=>new Date(a.thruDate)-new Date(b.thruDate));
+  // Running profile for projection
+  const base = calcProfile(null, true, false);
+  let runMQ = base.mq, runTotal = base.total;
+
+  months.forEach(monthStart=>{
+    const monthEnd = new Date(monthStart);
+    monthEnd.setMonth(monthEnd.getMonth()+1);
+    const label = monthStart.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+
+    const inMonth = withDates.filter(s=>{
+      const d = new Date(s.thruDate + 'T00:00:00');
+      return d >= monthStart && d < monthEnd;
+    });
+
+    if(!inMonth.length) return; // Skip empty months
+
+    // Project profile after this month
+    let monthMQ = 0, monthTotal = 0;
+    inMonth.forEach(s=>{
+      const r = s.submitted ? s.actualRating : s.plannedRating;
+      const topBox = getTopBox();
+      if(r===topBox||r==='Excels'||r==='MQ') monthMQ++;
+      monthTotal++;
+      runTotal++;
+      if(r===topBox||r==='Excels'||r==='MQ') runMQ++;
+    });
+
+    const runPct = runTotal>0 ? runMQ/runTotal : 0;
+    const lim = base.lim.mqLimit;
+    const pctColor2 = lim!==null ? pctColor(runPct, lim) : 'muted';
+
+    let rows = '';
+    inMonth.forEach(s=>{
+      const days = daysUntil(s.thruDate);
+      const dc = daysColor(days);
+      const r = s.submitted ? s.actualRating : s.plannedRating;
+      rows += `<div class="timeline-row">
+        <div style="flex:1">
+          <div class="tl-name">${s.name||'—'} <span style="font-weight:400;color:var(--muted)">(${s.grade||''})</span></div>
+          <div class="tl-meta">${REPORT_LABELS[s.reportType]||s.reportType||''} · ${fmtDate(s.thruDate)}</div>
+        </div>
+        ${s.submitted
+          ? `<span style="font-size:10px;color:var(--green);margin-right:8px">✓ SUBM</span>`
+          : `<span class="days-badge" style="${dc};border:1px solid transparent;font-size:11px;padding:3px 7px;margin-right:8px">${daysLabel(days)}</span>`
+        }
+        <span class="rating-chip ${ratingClass(r)}">${ratingShort(r)||'?'}</span>
+      </div>`;
+    });
+
+    html += `<div class="timeline-month">
+      <div class="month-header">
+        <div class="month-label">${label}</div>
+        <div>
+          <span class="month-pct ${pctColor2}">${lim!==null ? pct(runPct) : 'N/A'}</span>
+          <span style="font-size:10px;color:var(--muted);margin-left:4px">MQ%</span>
+        </div>
+      </div>
+      ${rows}
+    </div>`;
+  });
+
+  if(!html){
+    html = `<div class="empty-notice" style="margin-top:40px">
+      <p>No reports scheduled in the next 6 months.</p>
+    </div>`;
+  }
+
+  // Summary bar
+  const topLabel = getTopBoxLabel();
+  const lim2 = base.lim.mqLimit;
+  html = `<div class="card" style="margin-bottom:12px">
+    <div class="card-title">6-MONTH PROJECTION</div>
+    <div style="font-size:12px;color:var(--muted)">
+      Running MQ% shown per month. Starts from current profile (${base.mq} MQ / ${base.total} total = ${lim2!==null?pct(base.mqPct):'N/A'}).
+    </div>
+  </div>` + html;
+
+  document.getElementById('timeline-content').innerHTML = html;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER — SETTINGS
+═══════════════════════════════════════════════════════ */
+function renderSettings(){
+  const {cfg} = state;
+  const isNCOER = cfg.evalType==='NCOER';
+  const isSR = cfg.role==='SR';
+  const grades = getGrades();
+
+  const html = `
+  <div class="card">
+    <div class="card-title">RATER INFORMATION</div>
+    <div class="form-group">
+      <label class="form-label">RATER NAME</label>
+      <input class="form-input" id="cfg-raterName" value="${esc(cfg.raterName)}" placeholder="Your name">
+    </div>
+    <div class="form-group">
+      <label class="form-label">UNIT</label>
+      <input class="form-input" id="cfg-unit" value="${esc(cfg.unit)}" placeholder="e.g., 1-501 AVN BN">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">PROFILE CONFIGURATION</div>
+    <div class="form-group">
+      <label class="form-label">ROLE</label>
+      <div class="seg">
+        <button class="seg-btn ${cfg.role==='R'?'active':''}" onclick="setCfg('role','R')">RATER</button>
+        <button class="seg-btn ${cfg.role==='SR'?'active':''}" onclick="setCfg('role','SR')">SENIOR RATER</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">EVALUATION TYPE</label>
+      <div class="seg">
+        <button class="seg-btn ${cfg.evalType==='OER'?'active':''}" onclick="setCfg('evalType','OER')">OER</button>
+        <button class="seg-btn ${cfg.evalType==='NCOER'?'active':''}" onclick="setCfg('evalType','NCOER')">NCOER</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">GRADE BEING RATED (PRIMARY)</label>
+      <select class="form-select" id="cfg-grade">
+        ${grades.map(g=>`<option value="${g}" ${cfg.grade===g?'selected':''}>${g}</option>`).join('')}
+      </select>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">
+        Individual soldiers can have different grades — this sets the primary for the gauge.
+      </div>
+    </div>
+    ${!isNCOER && isSR ? `
+    <div class="notice info" style="margin-top:4px">
+      ℹ️ <span>OER SR limit: <strong>MQ &lt; 50%</strong>${cfg.grade==='COL'?' | COL: MQ &lt; 24%, MQ+HQ &lt; 50%':''}</span>
+    </div>` : ''}
+    ${isNCOER && isSR ? `
+    <div class="notice info" style="margin-top:4px">
+      ℹ️ <span>NCOER SR limit: <strong>MQ ≤ 24%</strong> of total reports per grade. Silver Bullet available for 1 of first 8 reports.</span>
+    </div>` : ''}
+    ${!isSR ? `
+    <div class="notice info" style="margin-top:4px">
+      ℹ️ <span>${isNCOER ? 'NCOER Rater tendency is <strong>unconstrained</strong> but tracked and labeled on each NCOER.' : 'OER Rater: <strong>Excels &lt; 50%</strong> of total reports per grade.'}</span>
+    </div>` : ''}
+  </div>
+
+  <div class="card">
+    <div class="card-title">STARTING PROFILE (PAST SUBMITTED REPORTS)</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">
+      Enter counts from your official profile in EES/ERS <em>before</em> setting up this tool. These combine with soldiers you add here.
+    </div>
+    ${isNCOER || isSR ? `
+    <div class="past-grid-4">
+      <div class="past-box"><label style="color:var(--green)">MQ</label><input type="number" min="0" id="cfg-pastMQ" value="${cfg.pastMQ||0}" oninput=""></div>
+      <div class="past-box"><label style="color:var(--amber)">HQ</label><input type="number" min="0" id="cfg-pastHQ" value="${cfg.pastHQ||0}"></div>
+      <div class="past-box"><label style="color:#60a5fa">Q</label><input type="number" min="0" id="cfg-pastQ" value="${cfg.pastQ||0}"></div>
+      <div class="past-box"><label style="color:var(--red)">NQ</label><input type="number" min="0" id="cfg-pastNQ" value="${cfg.pastNQ||0}"></div>
+    </div>` : `
+    <div class="past-grid-4">
+      <div class="past-box"><label style="color:var(--green)">EXC</label><input type="number" min="0" id="cfg-pastExcels" value="${cfg.pastExcels||0}"></div>
+      <div class="past-box"><label style="color:var(--amber)">PROF</label><input type="number" min="0" id="cfg-pastProf" value="${cfg.pastProf||0}"></div>
+      <div class="past-box"><label style="color:#60a5fa">CAP</label><input type="number" min="0" id="cfg-pastCap" value="${cfg.pastCap||0}"></div>
+      <div class="past-box"><label style="color:var(--red)">UNS</label><input type="number" min="0" id="cfg-pastUns" value="${cfg.pastUns||0}"></div>
+    </div>`}
+    ${isNCOER && isSR ? `
+    <div class="flex-row" style="margin-top:12px">
+      <input type="checkbox" id="cfg-silverUsed" ${cfg.silverBulletUsed?'checked':''} style="width:16px;height:16px">
+      <label for="cfg-silverUsed" style="font-size:12px;flex:1">Silver Bullet already used</label>
+    </div>` : ''}
+  </div>
+
+  <button class="save-btn" onclick="saveSettings()">💾 SAVE SETTINGS</button>
+
+  <div class="danger-zone" style="margin-top:16px">
+    <div class="card-title">DANGER ZONE</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">These actions are permanent and cannot be undone.</div>
+    <button class="wipe-btn" onclick="wipeData()">🗑 CLEAR ALL SOLDIER DATA</button>
+  </div>
+
+  <div style="height:20px"></div>`;
+
+  document.getElementById('settings-content').innerHTML = html;
+}
+
+function setCfg(key, val){
+  state.cfg[key] = val;
+  save();
+  renderSettings();
+  renderHeader();
+}
+
+function saveSettings(){
+  const c = state.cfg;
+  c.raterName  = document.getElementById('cfg-raterName').value.trim();
+  c.unit       = document.getElementById('cfg-unit').value.trim();
+  c.grade      = document.getElementById('cfg-grade').value;
+
+  const mqEl = document.getElementById('cfg-pastMQ');
+  const exEl = document.getElementById('cfg-pastExcels');
+  if(mqEl) { c.pastMQ=parseInt(mqEl.value)||0; c.pastHQ=parseInt(document.getElementById('cfg-pastHQ').value)||0; c.pastQ=parseInt(document.getElementById('cfg-pastQ').value)||0; c.pastNQ=parseInt(document.getElementById('cfg-pastNQ').value)||0; }
+  if(exEl) { c.pastExcels=parseInt(exEl.value)||0; c.pastProf=parseInt(document.getElementById('cfg-pastProf').value)||0; c.pastCap=parseInt(document.getElementById('cfg-pastCap').value)||0; c.pastUns=parseInt(document.getElementById('cfg-pastUns').value)||0; }
+
+  const sbEl = document.getElementById('cfg-silverUsed');
+  if(sbEl) c.silverBulletUsed = sbEl.checked;
+
+  save();
+  renderAll();
+  showToast('Settings saved ✓');
+}
+
+function wipeData(){
+  if(!confirm('Delete ALL soldier records? This cannot be undone.')) return;
+  state.soldiers = [];
+  save();
+  renderAll();
+  showToast('All soldier data cleared.');
+}
+
+/* ═══════════════════════════════════════════════════════
+   MODAL — ADD / EDIT SOLDIER
+═══════════════════════════════════════════════════════ */
+function openModal(id){
+  state.editId = id;
+  const isEdit = !!id;
+  const s = isEdit ? state.soldiers.find(x=>x.id===id) : null;
+  const grades = getGrades();
+  const ratings = getRatings();
+
+  document.getElementById('modal-title-text').textContent = isEdit ? 'Edit Soldier' : 'Add Soldier';
+
+  const v = (field, def='') => s ? (s[field]||def) : def;
+
+  const html = `
+  <div class="form-group">
+    <label class="form-label">NAME *</label>
+    <input class="form-input" id="m-name" value="${esc(v('name'))}" placeholder="Last, First MI">
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="form-group">
+      <label class="form-label">GRADE</label>
+      <select class="form-select" id="m-grade">
+        ${grades.map(g=>`<option value="${g}" ${v('grade')===g?'selected':''}>${g}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">YEAR GROUP</label>
+      <input class="form-input" id="m-yg" value="${esc(v('yg'))}" placeholder="e.g., YG21">
+    </div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">UNIT</label>
+    <input class="form-input" id="m-unit" value="${esc(v('unit'))}" placeholder="e.g., A/1-501 AVN">
+  </div>
+  <div class="form-group">
+    <label class="form-label">POSITION</label>
+    <input class="form-input" id="m-position" value="${esc(v('position'))}" placeholder="e.g., Attack Plt Ldr">
+  </div>
+  <hr class="divider">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="form-group">
+      <label class="form-label">LAST THRU DATE</label>
+      <input class="form-input" type="date" id="m-lastThruDate" value="${v('lastThruDate')}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">THRU DATE *</label>
+      <input class="form-input" type="date" id="m-thruDate" value="${v('thruDate')}">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="form-group">
+      <label class="form-label">ARR DATE</label>
+      <input class="form-input" type="date" id="m-arrDate" value="${v('arrDate')}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">PZ BOARD</label>
+      <input class="form-input" id="m-pzBoard" value="${esc(v('pzBoard'))}" placeholder="e.g., FY26">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="form-group">
+      <label class="form-label">REPORT TYPE</label>
+      <select class="form-select" id="m-reportType">
+        ${REPORT_TYPES.map(t=>`<option value="${t}" ${v('reportType','ANN')===t?'selected':''}>${t} — ${REPORT_LABELS[t]}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">PLANNED RATING</label>
+      <select class="form-select" id="m-plannedRating">
+        <option value="">— Select —</option>
+        ${ratings.map(r=>`<option value="${r}" ${v('plannedRating')===r?'selected':''}>${r} — ${RATING_LABELS[r]||r}</option>`).join('')}
+      </select>
+    </div>
+  </div>
+  ${isEdit && s && s.submitted ? `
+  <div class="form-group">
+    <label class="form-label">ACTUAL RATING (SUBMITTED)</label>
+    <select class="form-select" id="m-actualRating">
+      ${ratings.map(r=>`<option value="${r}" ${v('actualRating')===r?'selected':''}>${r} — ${RATING_LABELS[r]||r}</option>`).join('')}
+    </select>
+  </div>` : ''}
+  <div class="form-group">
+    <label class="form-label">REMARKS</label>
+    <textarea class="form-textarea" id="m-remarks">${esc(v('remarks'))}</textarea>
+  </div>
+  <div class="modal-footer">
+    ${isEdit ? `<button class="btn-full btn-delete" onclick="deleteSoldier('${id}');closeModal()">Delete</button>` : ''}
+    <button class="btn-full btn-cancel" onclick="closeModal()">Cancel</button>
+    <button class="btn-full btn-save" onclick="saveSoldier()">Save</button>
+  </div>`;
+
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+  state.editId = null;
+}
+
+function handleOverlayClick(e){
+  if(e.target.id==='modal-overlay') closeModal();
+}
+
+function saveSoldier(){
+  const name = document.getElementById('m-name').value.trim();
+  if(!name){ alert('Name is required.'); return; }
+
+  const id = state.editId || uid();
+  const isEdit = !!state.editId;
+  const existing = isEdit ? state.soldiers.find(x=>x.id===id) : null;
+
+  const soldier = {
+    id,
+    name,
+    grade:         document.getElementById('m-grade').value,
+    yg:            document.getElementById('m-yg').value.trim(),
+    unit:          document.getElementById('m-unit').value.trim(),
+    position:      document.getElementById('m-position').value.trim(),
+    arrDate:       document.getElementById('m-arrDate').value,
+    lastThruDate:  document.getElementById('m-lastThruDate').value,
+    thruDate:      document.getElementById('m-thruDate').value,
+    pzBoard:       document.getElementById('m-pzBoard').value.trim(),
+    reportType:    document.getElementById('m-reportType').value,
+    plannedRating: document.getElementById('m-plannedRating').value,
+    remarks:       document.getElementById('m-remarks').value.trim(),
+    submitted:     existing ? existing.submitted : false,
+    actualRating:  existing ? existing.actualRating : '',
+  };
+
+  const arEl = document.getElementById('m-actualRating');
+  if(arEl) soldier.actualRating = arEl.value;
+
+  if(isEdit){
+    const idx = state.soldiers.findIndex(x=>x.id===id);
+    if(idx>=0) state.soldiers[idx] = soldier;
+  } else {
+    state.soldiers.push(soldier);
+  }
+
+  save();
+  closeModal();
+  renderAll();
+  showToast(isEdit ? 'Soldier updated ✓' : 'Soldier added ✓');
+}
+
+/* ═══════════════════════════════════════════════════════
+   TAB SWITCHING
+═══════════════════════════════════════════════════════ */
+function switchTab(tab){
+  state.activeTab = tab;
+  document.querySelectorAll('.tab-pane').forEach(el=>el.classList.remove('active'));
+  document.getElementById('pane-'+tab).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('nav-'+tab).classList.add('active');
+  document.getElementById('fab').style.display = tab==='soldiers' ? 'flex' : 'none';
+  document.getElementById('main').scrollTop = 0;
+  save();
+  if(tab==='dashboard') renderDashboard();
+  else if(tab==='soldiers') renderSoldiers();
+  else if(tab==='timeline') renderTimeline();
+  else if(tab==='settings') renderSettings();
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER ALL
+═══════════════════════════════════════════════════════ */
+function renderAll(){
+  renderHeader();
+  if(state.activeTab==='dashboard') renderDashboard();
+  else if(state.activeTab==='soldiers') renderSoldiers();
+  else if(state.activeTab==='timeline') renderTimeline();
+  else if(state.activeTab==='settings') renderSettings();
+  document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+  const nav = document.getElementById('nav-'+state.activeTab);
+  if(nav) nav.classList.add('active');
+  document.getElementById('fab').style.display = state.activeTab==='soldiers' ? 'flex' : 'none';
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════ */
+function showToast(msg){
+  let t = document.getElementById('toast');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:calc(var(--tab-h)+12px);left:50%;transform:translateX(-50%);background:#22c55e;color:#0a1628;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:700;z-index:300;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>{ t.style.opacity='0'; }, 2000);
+}
+
+/* ═══════════════════════════════════════════════════════
+   ESCAPE HTML
+═══════════════════════════════════════════════════════ */
+function esc(s){
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+load();
+renderAll();
+// If first time user, go to settings
+if(!state.cfg.raterName && !state.soldiers.length){
+  setTimeout(()=>{
+    showToast('Welcome! Configure your profile in SETTINGS ⚙️');
+  }, 600);
+}
+</script>
+</body>
+</html>
